@@ -1,0 +1,1339 @@
+import React, { useState, useRef } from "react";
+
+// Sample localized strings
+const LANGS = {
+  or: {
+    lang: "ଓଡିଆ",
+    onboarding: {
+      title: "ସ୍ମାର୍ଟ କ୍ରପ୍ ଅଡ୍ଭାଇଜର୍",
+      selectLang: "ଭାଷା ଚୟନ କରନ୍ତୁ",
+      next: "ଆଗକୁ",
+      farmerName: "ଚାଷୀ ନାମ",
+      district: "ଜିଲ୍ଲା",
+      farmSize: "ଜମିର ଆକାର (ଏକର)",
+      start: "ଆରମ୍ଭ କରନ୍ତୁ",
+      audio: "ଏହା ହେଉଛି ଆପଣଙ୍କର ଫର୍ମ ସହାୟକ। ଭାଷା ଚୟନ କରନ୍ତୁ।",
+    },
+    dashboard: {
+      welcome: "ନମସ୍କାର, {{name}}!",
+      upcoming: "ଆସନ୍ତା ଜଣାର୍ଥନା",
+      soil: "ଶେଷ ମାଟି ଟେଷ୍ଟ",
+      logEntry: "ନୋଟ କରନ୍ତୁ",
+      scanQR: "QR ସ୍କାନ",
+      ask: "ପ୍ରଶ୍ନ କରନ୍ତୁ",
+      mandi: "ମାର୍କେଟ ଦର",
+      offline: "ଅଫଲାଇନ୍ ଅବସ୍ଥା",
+      syncing: "ସିଙ୍କ୍ ହେଉଛି...",
+      queued: "ପ୍ରତିଷ୍ଠିତ ଡାଟା (କ୍ୟୁ ହେଉଛି)",
+    },
+    // ... Other screens
+    tooltips: {
+      NDVI: "NDVI: ମାଟି ଏବଂ ଉଦ୍ଭିଦ ଅବସ୍ଥାକୁ ମାପିବା ଏକ ସୂଚକ।",
+      KVK: "KVK: କୃଷି ବିଜ୍ଞାନ କେନ୍ଦ୍ର, ଏକ ଦେଶୀୟ ଚାଷୀ ସହାୟକ କେନ୍ଦ୍ର।",
+      eMandi: "e-ମାଣ୍ଡି: ଅନ୍ଲାଇନ୍ ମାର୍କେଟ୍ ଯେଉଁଥିରେ ଆପଣ ଏକତ୍ରିତ ବିକ୍ରୟ କରିପାରିବେ।",
+    },
+  },
+  hi: {
+    lang: "हिंदी",
+    onboarding: {
+      title: "स्मार्ट क्रॉप एडवाइज़र",
+      selectLang: "भाषा चुनें",
+      next: "आगे",
+      farmerName: "किसान नाम",
+      district: "जिला",
+      farmSize: "खेती का आकार (एकड़)",
+      start: "शुरू करें",
+      audio: "यह आपका फार्म सहायक है। कृपया भाषा चुनें।",
+    },
+    dashboard: {
+      welcome: "नमस्ते, {{name}}!",
+      upcoming: "आगामी अलर्ट",
+      soil: "पिछला मिट्टी परीक्षण",
+      logEntry: "एंट्री दर्ज करें",
+      scanQR: "QR स्कैन",
+      ask: "सलाह पूछें",
+      mandi: "मंडी भाव",
+      offline: "ऑफलाइन मोड",
+      syncing: "सिंक हो रहा है...",
+      queued: "क्यूप्रविष्ट डेटा",
+    },
+    tooltips: {
+      NDVI: "NDVI: फसल स्वास्थ्य का एक संकेतक।",
+      KVK: "KVK: कृषि विज्ञान केंद्र।",
+      eMandi: "e-मंडी: सामूहिक बिक्री के लिए ऑनलाइन मार्केट।",
+    },
+  },
+  en: {
+    lang: "English",
+    onboarding: {
+      title: "SmartCrop Advisor",
+      selectLang: "Select Language",
+      next: "Next",
+      farmerName: "Farmer Name",
+      district: "District",
+      farmSize: "Farm Size (acres)",
+      start: "Start",
+      audio: "This is your farm assistant. Please select a language.",
+    },
+    dashboard: {
+      welcome: "Hello, {{name}}!",
+      upcoming: "Upcoming Alerts",
+      soil: "Last Soil Test",
+      logEntry: "Log Entry",
+      scanQR: "Scan QR",
+      ask: "Ask Advisor",
+      mandi: "Market Prices",
+      offline: "Offline Mode",
+      syncing: "Syncing...",
+      queued: "Queued Data",
+    },
+    tooltips: {
+      NDVI: "NDVI: Indicator of crop/soil health.",
+      KVK: "KVK: Krishi Vigyan Kendra (Agri Science Center).",
+      eMandi: "e-mandi: Online collective selling platform.",
+    },
+  },
+};
+
+// Sample Data
+const DEMO_FARMER = {
+  name: "Raghunath",
+  district: "Puri",
+  farmSize: "1.2",
+  crop: "Rice",
+};
+const SOIL_TESTS = [
+  {
+    id: "qr-001",
+    type: "Sandy Loam",
+    N: 85,
+    P: 22,
+    K: 60,
+    pH: 6.5,
+    recommendation: "Apply 30kg N, 15kg P, 20kg K per acre. Maintain pH with lime.",
+    explain: "Sandy Loam is light soil. Balanced fertilization helps rice yield.",
+  },
+  {
+    id: "qr-002",
+    type: "Clay",
+    N: 60,
+    P: 30,
+    K: 90,
+    pH: 7.2,
+    recommendation: "Apply 25kg N, 10kg P, 30kg K per acre. No lime needed.",
+    explain: "Clay holds nutrients well, but needs managed irrigation.",
+  },
+  {
+    id: "qr-003",
+    type: "Silty",
+    N: 95,
+    P: 26,
+    K: 70,
+    pH: 6.8,
+    recommendation: "Apply 28kg N, 13kg P, 25kg K per acre. pH is ideal.",
+    explain: "Silty soil is fertile. Avoid over-watering.",
+  },
+];
+const PESTS = [
+  {
+    id: 1,
+    type: "Stem Borer",
+    risk: "High",
+    ndvi: 0.42,
+    humidity: 85,
+    action: "Spray recommended insecticide and monitor daily. Remove infected stems.",
+    kvk: "Expert confirmed. Advise pheromone traps and field surveillance.",
+  },
+  {
+    id: 2,
+    type: "Leaf Spot",
+    risk: "Medium",
+    ndvi: 0.55,
+    humidity: 70,
+    action: "Use recommended fungicide. Avoid overhead irrigation.",
+    kvk: "Expert reviewed. Spraying in early morning is best.",
+  },
+];
+const MANDI = [
+  { crop: "Paddy", location: "Bhubaneswar", price: "₹2100/quintal" },
+  { crop: "Paddy", location: "Cuttack", price: "₹2050/quintal" },
+];
+const FARM_LOG = [
+  {
+    id: 1,
+    crop: "Rice",
+    date: "2025-06-15",
+    stage: "Sowing",
+    treatments: ["Seed dressing"],
+    photos: [],
+  },
+  {
+    id: 2,
+    crop: "Rice",
+    date: "2025-07-01",
+    stage: "Vegetative",
+    treatments: ["Basal fertilizer (NPK)", "Weeding"],
+    photos: [],
+  },
+];
+
+// Mocked backend and offline store
+const localDB = {
+  profile: null,
+  logs: [...FARM_LOG],
+  soilTests: [SOIL_TESTS[0]],
+  queued: [],
+  alerts: [
+    {
+      id: 1,
+      type: "Weather",
+      title: "Rain forecast: 2 days",
+      ts: "2025-09-22 10:00",
+      action: "Delay fertilizer application.",
+    },
+    {
+      id: 2,
+      type: "Pest",
+      title: "Stem borer risk high",
+      ts: "2025-09-21 08:00",
+      action: "Spray insecticide, monitor daily.",
+    },
+  ],
+  mandi: [...MANDI],
+  advisor: [],
+  premium: [],
+  queries: [],
+  kvk: [],
+};
+let networkOnline = true; // Toggle for offline
+
+// Mock APIs
+const api = {
+  getWeather: () =>
+    Promise.resolve({
+      forecast: "Showers likely for 2 days. Humidity 80%. Max 33°C.",
+      ts: "2025-09-22",
+    }),
+  getMandi: () =>
+    Promise.resolve([...MANDI]),
+  getPestRisk: (ndvi, humidity) => {
+    if (ndvi < 0.5 && humidity > 80)
+      return Promise.resolve(PESTS[0]);
+    if (ndvi < 0.6 && humidity > 65)
+      return Promise.resolve(PESTS[1]);
+    return Promise.resolve(null);
+  },
+  decodeSoilQR: (qr) =>
+    Promise.resolve(
+      SOIL_TESTS.find((test) => test.id === qr) || SOIL_TESTS[0]
+    ),
+  sendSMS: (msg) =>
+    Promise.resolve({ status: "sent", msg }),
+  playIVR: (script) =>
+    Promise.resolve({ status: "played", script }),
+  sync: () =>
+    new Promise((resolve) => {
+      setTimeout(() => {
+        localDB.queued = [];
+        resolve({ status: "synced" });
+      }, 1000);
+    }),
+};
+
+// TTS stub
+const playAudio = (text) => {
+  if ("speechSynthesis" in window) {
+    const utter = new SpeechSynthesisUtterance(text);
+    window.speechSynthesis.speak(utter);
+  }
+};
+
+// Main App
+function SmartCropAdvisorApp() {
+  // State
+  const [lang, setLang] = useState("or");
+  const [route, setRoute] = useState("onboarding");
+  const [profile, setProfile] = useState(localDB.profile);
+  const [offline, setOffline] = useState(false);
+  const [queued, setQueued] = useState(localDB.queued);
+  const [soil, setSoil] = useState(localDB.soilTests[0]);
+  const [logs, setLogs] = useState(localDB.logs);
+  const [alerts, setAlerts] = useState(localDB.alerts);
+  const [advisorResp, setAdvisorResp] = useState(null);
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [showTooltip, setShowTooltip] = useState("");
+  const [mandi, setMandi] = useState(localDB.mandi);
+  const [syncing, setSyncing] = useState(false);
+  const [qrScan, setQRScan] = useState("");
+  const audioRef = useRef(null);
+
+  // Localization helper
+  const t = (key) =>
+    key
+      .split(".")
+      .reduce(
+        (o, k) => (o ? o[k] : undefined),
+        LANGS[lang] || LANGS["en"]
+      ) || key;
+
+  // Voice first: one big button
+  function VoiceButton({ onSpeak, fallback, label, playText }) {
+    return (
+      <div style={{ margin: "16px 0" }}>
+        <button
+          style={{
+            borderRadius: "50%",
+            width: 90,
+            height: 90,
+            background: "#256029",
+            color: "#fff",
+            fontSize: 28,
+            border: "none",
+            boxShadow: "0 2px 8px #888",
+          }}
+          aria-label={label}
+          onClick={() => {
+            setAudioPlaying(true);
+            playAudio(playText);
+            setTimeout(() => setAudioPlaying(false), 3000);
+            onSpeak && onSpeak();
+          }}
+        >
+          <span role="img" aria-label="voice">
+            {audioPlaying ? "🔊" : "🎤"}
+          </span>
+        </button>
+        <div style={{ marginTop: 8, fontSize: 14 }}>{fallback}</div>
+      </div>
+    );
+  }
+
+  // Onboarding
+  function Onboarding() {
+    const [step, setStep] = useState(0);
+    const [form, setForm] = useState({
+      name: "",
+      district: "",
+      farmSize: "",
+    });
+    // Step 0: language, Step 1: profile
+    return (
+      <div className="screen onboarding" style={screenStyle()}>
+        <h1 style={{ fontSize: 30, color: "#256029", fontWeight: 700 }}>
+          {t("onboarding.title")}
+        </h1>
+        {step === 0 && (
+          <>
+            <VoiceButton
+              label={t("onboarding.selectLang")}
+              fallback={t("onboarding.audio")}
+              playText={t("onboarding.audio")}
+            />
+            <div style={{ margin: "24px 0" }}>
+              {Object.entries(LANGS).map(([k, v]) => (
+                <button
+                  key={k}
+                  style={langBtn(k)}
+                  onClick={() => setLang(k)}
+                  aria-label={v.lang}
+                  aria-pressed={lang === k}
+                >
+                  {v.lang}
+                  {lang === k && " ✔️"}
+                </button>
+              ))}
+            </div>
+            <button
+              style={nextBtn()}
+              onClick={() => setStep(1)}
+              disabled={false}
+            >
+              {t("onboarding.next")}
+            </button>
+          </>
+        )}
+        {step === 1 && (
+          <form
+            style={{ maxWidth: 320, margin: "0 auto", textAlign: "left" }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              setProfile(form);
+              localDB.profile = form;
+              setRoute("dashboard");
+            }}
+          >
+            <label>
+              {t("onboarding.farmerName")}
+              <input
+                required
+                style={inputStyle()}
+                value={form.name}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, name: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              {t("onboarding.district")}
+              <input
+                required
+                style={inputStyle()}
+                value={form.district}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, district: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              {t("onboarding.farmSize")}
+              <input
+                required
+                style={inputStyle()}
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={form.farmSize}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, farmSize: e.target.value }))
+                }
+              />
+            </label>
+            <button style={nextBtn()}>{t("onboarding.start")}</button>
+          </form>
+        )}
+      </div>
+    );
+  }
+
+  // Dashboard
+  function Dashboard() {
+    return (
+      <div className="screen dashboard" style={screenStyle()}>
+        <header style={{ marginBottom: 8 }}>
+          <h2 style={{ color: "#256029" }}>
+            {t("dashboard.welcome").replace("{{name}}", profile.name)}
+          </h2>
+        </header>
+        {offline && (
+          <span style={offlineTag()}>
+            {t("dashboard.offline")} ({queued.length} {t("dashboard.queued")})
+          </span>
+        )}
+        {syncing && <span>{t("dashboard.syncing")}</span>}
+        <section>
+          <div style={rowStyle()}>
+            <AlertPreview alert={alerts[0]} />
+            <div
+              tabIndex={0}
+              style={bigBtn()}
+              aria-label="Soil Test"
+              onClick={() => setRoute("soil")}
+            >
+              <span role="img" aria-label="soil">
+                🧪
+              </span>
+              <div>{t("dashboard.soil")}</div>
+            </div>
+          </div>
+          <div style={rowStyle()}>
+            <div
+              tabIndex={0}
+              style={bigBtn()}
+              aria-label={t("dashboard.logEntry")}
+              onClick={() => setRoute("farmLog")}
+            >
+              <span role="img" aria-label="log">
+                📒
+              </span>
+              <div>{t("dashboard.logEntry")}</div>
+            </div>
+            <div
+              tabIndex={0}
+              style={bigBtn()}
+              aria-label={t("dashboard.scanQR")}
+              onClick={() => setRoute("scanQR")}
+            >
+              <span role="img" aria-label="qr">
+                📷
+              </span>
+              <div>{t("dashboard.scanQR")}</div>
+            </div>
+          </div>
+          <div style={rowStyle()}>
+            <div
+              tabIndex={0}
+              style={bigBtn()}
+              aria-label={t("dashboard.ask")}
+              onClick={() => setRoute("askAdvisor")}
+            >
+              <span role="img" aria-label="advisor">
+                🤖
+              </span>
+              <div>{t("dashboard.ask")}</div>
+            </div>
+            <div
+              tabIndex={0}
+              style={bigBtn()}
+              aria-label={t("dashboard.mandi")}
+              onClick={() => setRoute("market")}
+            >
+              <span role="img" aria-label="mandi">
+                🏬
+              </span>
+              <div>{t("dashboard.mandi")}</div>
+            </div>
+          </div>
+          <div style={rowStyle()}>
+            <button
+              style={navBtn()}
+              onClick={() => setRoute("alerts")}
+              aria-label="Alerts"
+            >
+              🛎️ Alerts
+            </button>
+            <button
+              style={navBtn()}
+              onClick={() => setRoute("premium")}
+              aria-label="Analytics"
+            >
+              📈 Analytics
+            </button>
+            <button
+              style={navBtn()}
+              onClick={() => setRoute("kvk")}
+              aria-label="KVK"
+            >
+              🏅 KVK Hub
+            </button>
+          </div>
+        </section>
+        <footer style={{ marginTop: 20 }}>
+          <OfflineDemoBar />
+        </footer>
+      </div>
+    );
+  }
+
+  function AlertPreview({ alert }) {
+    return (
+      <div
+        tabIndex={0}
+        style={bigBtn({ background: "#fefbe8", color: "#c47c00" })}
+        aria-label="Alert"
+        onClick={() => setRoute("alerts")}
+      >
+        <span role="img" aria-label="alert">
+          🛎️
+        </span>
+        <div>{alert?.title}</div>
+      </div>
+    );
+  }
+
+  // Soil Test & QR Screen
+  function SoilTest({ qr }) {
+    const [test, setTest] = useState(qr ? null : soil);
+    const [inputQR, setInputQR] = useState("");
+    const [err, setErr] = useState("");
+    async function handleQR(qrVal) {
+      setErr("");
+      if (!qrVal) setErr("Invalid QR.");
+      else {
+        const soilData = await api.decodeSoilQR(qrVal);
+        setTest(soilData);
+        setSoil(soilData);
+        // Save locally & queue if offline
+        localDB.soilTests[0] = soilData;
+        if (offline) {
+          localDB.queued.push({ type: "soil", data: soilData });
+          setQueued([...localDB.queued]);
+        }
+      }
+    }
+    return (
+      <div className="screen soil" style={screenStyle()}>
+        <h2>🧪 Soil Test</h2>
+        <VoiceButton
+          label="Play soil advice"
+          fallback="Press and listen to fertilizer advice"
+          playText={test ? test.recommendation : ""}
+        />
+        {!test && (
+          <>
+            <div style={{ margin: 16 }}>
+              <input
+                style={inputStyle()}
+                placeholder="Paste Soil QR code value"
+                value={inputQR}
+                onChange={(e) => setInputQR(e.target.value)}
+              />
+              <button
+                style={nextBtn()}
+                onClick={() => handleQR(inputQR)}
+              >
+                Scan
+              </button>
+              {err && <span style={{ color: "red" }}>{err}</span>}
+            </div>
+          </>
+        )}
+        {test && (
+          <div style={cardStyle()}>
+            <b>Soil: {test.type}</b>
+            <div>
+              <div>
+                N: <b>{test.N}</b> | P: <b>{test.P}</b> | K: <b>{test.K}</b> | pH:{" "}
+                <b>{test.pH}</b>
+              </div>
+              <div>
+                <span
+                  tabIndex={0}
+                  style={tooltipIcon()}
+                  onFocus={() => setShowTooltip("NDVI")}
+                  onBlur={() => setShowTooltip("")}
+                  onMouseOver={() => setShowTooltip("NDVI")}
+                  onMouseOut={() => setShowTooltip("")}
+                >
+                  ℹ️
+                </span>{" "}
+                <small>{test.explain}</small>
+                {showTooltip === "NDVI" && (
+                  <Tooltip text={t("tooltips.NDVI")} />
+                )}
+              </div>
+              <div style={{ margin: "10px 0", color: "#256029" }}>
+                <b>Recommendation:</b> {test.recommendation}
+              </div>
+            </div>
+          </div>
+        )}
+        <button style={navBtn()} onClick={() => setRoute("dashboard")}>
+          ← {t("dashboard.welcome").split(",")[0]}
+        </button>
+      </div>
+    );
+  }
+
+  // Farm Logbook
+  function FarmLog() {
+    const [adding, setAdding] = useState(false);
+    const [form, setForm] = useState({
+      crop: "",
+      date: "",
+      stage: "",
+      treatments: "",
+      photos: [],
+    });
+    return (
+      <div className="screen farm-log" style={screenStyle()}>
+        <h2>📒 Farm Log</h2>
+        <button style={nextBtn()} onClick={() => setAdding(!adding)}>
+          {adding ? "Cancel" : "Add Log"}
+        </button>
+        {adding && (
+          <form
+            style={{ margin: "10px 0" }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              const newLog = {
+                ...form,
+                treatments: form.treatments
+                  .split(",")
+                  .map((x) => x.trim())
+                  .filter(Boolean),
+                id: logs.length + 1,
+              };
+              setLogs((l) => [newLog, ...l]);
+              localDB.logs = [newLog, ...logs];
+              if (offline) {
+                localDB.queued.push({ type: "log", data: newLog });
+                setQueued([...localDB.queued]);
+              }
+              setAdding(false);
+            }}
+          >
+            <label>
+              Crop
+              <input
+                required
+                style={inputStyle()}
+                value={form.crop}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, crop: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Sowing Date
+              <input
+                required
+                style={inputStyle()}
+                type="date"
+                value={form.date}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, date: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Stage
+              <input
+                required
+                style={inputStyle()}
+                value={form.stage}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, stage: e.target.value }))
+                }
+              />
+            </label>
+            <label>
+              Treatments (comma separated)
+              <input
+                style={inputStyle()}
+                value={form.treatments}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, treatments: e.target.value }))
+                }
+              />
+            </label>
+            <button style={nextBtn()}>Save</button>
+          </form>
+        )}
+        <div>
+          <ul style={{ padding: 0 }}>
+            {logs.map((log) => (
+              <li key={log.id} style={cardStyle()}>
+                <b>
+                  {log.crop} ({log.stage})
+                </b>{" "}
+                <span style={{ color: "#888" }}>{log.date}</span>
+                <div>
+                  Treatments:{" "}
+                  {log.treatments.map((t, i) => (
+                    <span key={i} style={treatmentPill()}>
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <button style={navBtn()} onClick={() => setRoute("dashboard")}>
+          ← {t("dashboard.welcome").split(",")[0]}
+        </button>
+      </div>
+    );
+  }
+
+  // Ask Advisor
+  function AskAdvisor() {
+    const [query, setQuery] = useState("");
+    const [resp, setResp] = useState(advisorResp);
+    const [requestedKVK, setRequestedKVK] = useState(false);
+    const [ivrPlaying, setIvrPlaying] = useState(false);
+    const aiStub = {
+      text: "Apply recommended pesticide, monitor for 3 days.",
+      risk: "Medium",
+      confidence: "High",
+    };
+    async function handleAsk() {
+      setResp(aiStub);
+      localDB.advisor.push({ ...aiStub, query });
+      if (offline) {
+        localDB.queued.push({ type: "advisor", data: { ...aiStub, query } });
+        setQueued([...localDB.queued]);
+      }
+    }
+    async function requestKVK() {
+      setRequestedKVK(true);
+      localDB.kvk.push({ ...aiStub, query, expert: "pending" });
+      if (offline) {
+        localDB.queued.push({
+          type: "kvk",
+          data: { ...aiStub, query, expert: "pending" },
+        });
+        setQueued([...localDB.queued]);
+      }
+    }
+    async function playIVR() {
+      setIvrPlaying(true);
+      await api.playIVR("Apply pesticide and monitor crops. Risk: Medium.");
+      setTimeout(() => setIvrPlaying(false), 2500);
+    }
+    return (
+      <div className="screen ask-advisor" style={screenStyle()}>
+        <h2>🤖 {t("dashboard.ask")}</h2>
+        <VoiceButton
+          label="Ask by voice"
+          fallback="Tap and speak your question"
+          playText="How to control pest in rice?"
+        />
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleAsk();
+          }}
+        >
+          <input
+            style={inputStyle()}
+            placeholder="Type your question"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <button style={nextBtn()}>Ask</button>
+        </form>
+        {resp && (
+          <div style={cardStyle()}>
+            <b>AI Advice:</b>
+            <div>{resp.text}</div>
+            <div>
+              Risk: <b>{resp.risk}</b> | Confidence: <b>{resp.confidence}</b>
+            </div>
+            <button style={navBtn()} onClick={requestKVK}>
+              Request KVK Review
+            </button>
+          </div>
+        )}
+        {requestedKVK && (
+          <div>
+            <b>KVK Review Requested</b>
+            <button style={navBtn()} onClick={playIVR}>
+              {ivrPlaying ? "🔊 Playing..." : "▶️ Play IVR"}
+            </button>
+            <button
+              style={navBtn()}
+              onClick={async () => {
+                await api.sendSMS("Advice sent to 9999");
+                alert("SMS sent!");
+              }}
+            >
+              📩 Send SMS
+            </button>
+          </div>
+        )}
+        <button style={navBtn()} onClick={() => setRoute("dashboard")}>
+          ← {t("dashboard.welcome").split(",")[0]}
+        </button>
+      </div>
+    );
+  }
+
+  // Alerts
+  function Alerts() {
+    const [snoozed, setSnoozed] = useState([]);
+    return (
+      <div className="screen alerts" style={screenStyle()}>
+        <h2>🛎️ Alerts</h2>
+        <ul style={{ padding: 0 }}>
+          {alerts.map((a) =>
+            !snoozed.includes(a.id) ? (
+              <li key={a.id} style={cardStyle()}>
+                <b>
+                  {a.type}: {a.title}
+                </b>
+                <div style={{ color: "#888" }}>{a.ts}</div>
+                <div>
+                  Action: {a.action}
+                  <button
+                    style={navBtn({ marginLeft: 10 })}
+                    onClick={() =>
+                      setSnoozed((s) => [...s, a.id])
+                    }
+                  >
+                    Snooze
+                  </button>
+                  <button
+                    style={navBtn({ marginLeft: 10 })}
+                    onClick={() =>
+                      alert("Acknowledged!")
+                    }
+                  >
+                    Ack
+                  </button>
+                </div>
+              </li>
+            ) : null
+          )}
+        </ul>
+        <button style={navBtn()} onClick={() => setRoute("dashboard")}>
+          ← {t("dashboard.welcome").split(",")[0]}
+        </button>
+      </div>
+    );
+  }
+
+  // Market (e-mandi)
+  function Market() {
+    return (
+      <div className="screen market" style={screenStyle()}>
+        <h2>🏬 {t("dashboard.mandi")}</h2>
+        <ul style={{ padding: 0 }}>
+          {mandi.map((m, i) => (
+            <li key={i} style={cardStyle()}>
+              <b>
+                {m.crop} ({m.location})
+              </b>
+              <span style={{ marginLeft: 10 }}>{m.price}</span>
+              <span
+                tabIndex={0}
+                style={tooltipIcon()}
+                onFocus={() => setShowTooltip("eMandi")}
+                onBlur={() => setShowTooltip("")}
+                onMouseOver={() => setShowTooltip("eMandi")}
+                onMouseOut={() => setShowTooltip("")}
+              >
+                ℹ️
+              </span>
+              {showTooltip === "eMandi" && <Tooltip text={t("tooltips.eMandi")} />}
+            </li>
+          ))}
+        </ul>
+        <div>
+          <button style={nextBtn()}>Collective Sell</button>
+          <div>
+            <b>Verified Input Shops:</b>
+            <ul>
+              <li>Krishi Kendra, Puri</li>
+              <li>AgroMart, Bhubaneswar</li>
+            </ul>
+          </div>
+        </div>
+        <button style={navBtn()} onClick={() => setRoute("dashboard")}>
+          ← {t("dashboard.welcome").split(",")[0]}
+        </button>
+      </div>
+    );
+  }
+
+  // Premium Analytics
+  function PremiumAnalytics() {
+    // Simple password for demo
+    const [auth, setAuth] = useState(false);
+    const [pwd, setPwd] = useState("");
+    const [downloading, setDownloading] = useState(false);
+    function handleExport() {
+      setDownloading(true);
+      setTimeout(() => {
+        setDownloading(false);
+        alert("PDF exported (demo)!");
+      }, 1000);
+    }
+    if (!auth)
+      return (
+        <div className="screen premium" style={screenStyle()}>
+          <h2>📈 Premium Analytics</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pwd === "1234") setAuth(true);
+              else alert("Incorrect password.");
+            }}
+          >
+            <input
+              type="password"
+              style={inputStyle()}
+              placeholder="Enter PIN"
+              value={pwd}
+              onChange={(e) => setPwd(e.target.value)}
+            />
+            <button style={nextBtn()}>Unlock</button>
+          </form>
+        </div>
+      );
+    return (
+      <div className="screen premium" style={screenStyle()}>
+        <h2>📈 Premium Analytics</h2>
+        <div style={cardStyle()}>
+          <b>Crop Trends (Rice)</b>
+          <div>Yield: 2.8T → 3.1T/acre over 3 years</div>
+          <div>Cost: ₹16,000/acre → ₹14,500</div>
+          <div>Net Profit: ₹23,000/acre ↑</div>
+        </div>
+        <div style={cardStyle()}>
+          <b>Cost-Benefit Summary</b>
+          <div>
+            Inputs: ₹7,000 <br />
+            Output: ₹30,000 <br />
+            Net: ₹23,000
+          </div>
+        </div>
+        <button style={nextBtn()} onClick={handleExport}>
+          {downloading ? "Exporting..." : "Export PDF"}
+        </button>
+        <button style={navBtn()} onClick={() => setRoute("dashboard")}>
+          ← {t("dashboard.welcome").split(",")[0]}
+        </button>
+      </div>
+    );
+  }
+
+  // KVK Expert Hub
+  function KVKHub() {
+    // Demo: show pending queries, allow annotation/approval
+    const [pending, setPending] = useState(localDB.kvk);
+    return (
+      <div className="screen kvk-hub" style={screenStyle()}>
+        <h2>
+          🏅 KVK Expert Hub{" "}
+          <span
+            tabIndex={0}
+            style={tooltipIcon()}
+            onFocus={() => setShowTooltip("KVK")}
+            onBlur={() => setShowTooltip("")}
+            onMouseOver={() => setShowTooltip("KVK")}
+            onMouseOut={() => setShowTooltip("")}
+          >
+            ℹ️
+          </span>
+          {showTooltip === "KVK" && <Tooltip text={t("tooltips.KVK")} />}
+        </h2>
+        <ul style={{ padding: 0 }}>
+          {pending.length === 0 && <li>No queries pending.</li>}
+          {pending.map((q, i) => (
+            <li key={i} style={cardStyle()}>
+              <b>Q:</b> {q.query} <br />
+              <b>AI:</b> {q.text}
+              <div>
+                <button
+                  style={navBtn()}
+                  onClick={() => {
+                    q.expert = "approved";
+                    setPending([...pending]);
+                  }}
+                >
+                  Approve <span role="img" aria-label="approved">✅</span>
+                </button>
+                <button
+                  style={navBtn()}
+                  onClick={() => {
+                    q.expert = "annotated";
+                    setPending([...pending]);
+                  }}
+                >
+                  Annotate <span role="img" aria-label="annotated">📝</span>
+                </button>
+                <span style={badge(q.expert)}>{q.expert === "approved" ? "Expert" : ""}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button style={navBtn()} onClick={() => setRoute("dashboard")}>
+          ← {t("dashboard.welcome").split(",")[0]}
+        </button>
+      </div>
+    );
+  }
+
+  // Scan QR
+  function ScanQR() {
+    return (
+      <div className="screen scan-qr" style={screenStyle()}>
+        <h2>📷 Scan Soil QR</h2>
+        <div style={{ margin: 16 }}>
+          <input
+            style={inputStyle()}
+            placeholder="Paste Soil QR code value (e.g. qr-001)"
+            value={qrScan}
+            onChange={(e) => setQRScan(e.target.value)}
+          />
+          <button
+            style={nextBtn()}
+            onClick={() => setRoute(["soil", qrScan])}
+          >
+            Scan
+          </button>
+        </div>
+        <div>
+          <b>Sample QR:</b> <br />
+          qr-001 (Sandy Loam) <br />
+          qr-002 (Clay) <br />
+          qr-003 (Silty)
+        </div>
+        <button style={navBtn()} onClick={() => setRoute("dashboard")}>
+          ← {t("dashboard.welcome").split(",")[0]}
+        </button>
+      </div>
+    );
+  }
+
+  // Offline demo bar
+  function OfflineDemoBar() {
+    return (
+      <div style={{ margin: "18px 0", fontSize: 16 }}>
+        <label>
+          <input
+            type="checkbox"
+            checked={offline}
+            onChange={(e) => {
+              setOffline(e.target.checked);
+              networkOnline = !e.target.checked;
+              if (!e.target.checked && localDB.queued.length > 0) {
+                setTimeout(() => setQueued([...localDB.queued]), 50);
+              }
+            }}
+          />{" "}
+          Simulate Offline Mode
+        </label>
+        {offline && (
+          <button
+            style={nextBtn({ marginLeft: 10 })}
+            onClick={async () => {
+              setSyncing(true);
+              await api.sync();
+              setQueued([]);
+              setSyncing(false);
+              setOffline(false);
+            }}
+          >
+            Sync Now ({queued.length})
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // Tooltip
+  function Tooltip({ text }) {
+    return (
+      <div
+        style={{
+          position: "absolute",
+          background: "#fffde0",
+          color: "#333",
+          border: "1px solid #c47c00",
+          borderRadius: 4,
+          padding: 8,
+          fontSize: 13,
+          maxWidth: 200,
+        }}
+      >
+        {text}
+      </div>
+    );
+  }
+
+  // Route handling
+  let screen = null;
+  if (Array.isArray(route) && route[0] === "soil")
+    screen = <SoilTest qr={route[1]} />;
+  else {
+    switch (route) {
+      case "onboarding":
+        screen = <Onboarding />;
+        break;
+      case "dashboard":
+        screen = <Dashboard />;
+        break;
+      case "soil":
+        screen = <SoilTest />;
+        break;
+      case "farmLog":
+        screen = <FarmLog />;
+        break;
+      case "askAdvisor":
+        screen = <AskAdvisor />;
+        break;
+      case "alerts":
+        screen = <Alerts />;
+        break;
+      case "market":
+        screen = <Market />;
+        break;
+      case "premium":
+        screen = <PremiumAnalytics />;
+        break;
+      case "kvk":
+        screen = <KVKHub />;
+        break;
+      case "scanQR":
+        screen = <ScanQR />;
+        break;
+      default:
+        screen = <Dashboard />;
+    }
+  }
+
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        background: "#f2f8ee",
+        fontFamily: "system-ui, sans-serif",
+        color: "#222",
+        maxWidth: 400,
+        margin: "0 auto",
+        border: "2px solid #c8e6c9",
+        borderRadius: 16,
+        padding: 0,
+        position: "relative",
+      }}
+    >
+      {screen}
+    </div>
+  );
+}
+
+// ========== UI helper styles ==========
+function screenStyle() {
+  return {
+    padding: 18,
+    maxWidth: 380,
+    margin: "0 auto",
+    minHeight: "90vh",
+    position: "relative",
+    background: "#fff",
+    borderRadius: 12,
+    boxShadow: "0 0 8px #dbe9d4",
+  };
+}
+function langBtn(active) {
+  return {
+    margin: 6,
+    fontSize: 18,
+    padding: "10px 18px",
+    borderRadius: 8,
+    background: active ? "#a5d6a7" : "#e0f2f1",
+    color: "#256029",
+    border: "1px solid #b0bec5",
+    fontWeight: active ? "bold" : "normal",
+  };
+}
+function nextBtn(extra = {}) {
+  return {
+    background: "#388e3c",
+    color: "#fff",
+    fontSize: 18,
+    borderRadius: 8,
+    border: "none",
+    padding: "10px 32px",
+    margin: "12px 0",
+    ...extra,
+  };
+}
+function navBtn(extra = {}) {
+  return {
+    background: "#e0f7fa",
+    color: "#00897b",
+    fontSize: 16,
+    borderRadius: 6,
+    border: "none",
+    padding: "8px 16px",
+    margin: "8px 5px",
+    ...extra,
+  };
+}
+function inputStyle() {
+  return {
+    width: "100%",
+    fontSize: 17,
+    padding: "7px 10px",
+    borderRadius: 5,
+    border: "1px solid #bdbdbd",
+    marginBottom: 8,
+    marginTop: 3,
+  };
+}
+function cardStyle() {
+  return {
+    background: "#f9fbe7",
+    border: "1px solid #c5e1a5",
+    borderRadius: 10,
+    margin: "10px 0",
+    padding: 10,
+    fontSize: 16,
+    boxShadow: "0 1px 3px #ececec",
+    position: "relative",
+  };
+}
+function rowStyle() {
+  return {
+    display: "flex",
+    flexDirection: "row",
+    gap: 10,
+    margin: "10px 0",
+    justifyContent: "center",
+  };
+}
+function bigBtn(extra = {}) {
+  return {
+    background: "#a5d6a7",
+    color: "#256029",
+    border: "none",
+    borderRadius: 14,
+    width: 110,
+    height: 90,
+    fontSize: 18,
+    margin: "8px 5px",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    justifyContent: "center",
+    boxShadow: "0 2px 6px #e0e0e0",
+    ...extra,
+  };
+}
+function offlineTag() {
+  return {
+    background: "#ffeb3b",
+    color: "#c47c00",
+    fontSize: 14,
+    padding: "2px 8px",
+    borderRadius: 5,
+    marginBottom: 8,
+    display: "inline-block",
+  };
+}
+function treatmentPill() {
+  return {
+    display: "inline-block",
+    background: "#b3e5fc",
+    color: "#01579b",
+    borderRadius: 8,
+    padding: "2px 8px",
+    fontSize: 14,
+    margin: "2px 4px",
+  };
+}
+function tooltipIcon() {
+  return {
+    marginLeft: 4,
+    cursor: "pointer",
+    color: "#c47c00",
+    fontSize: 15,
+    outline: "none",
+  };
+}
+function badge(status) {
+  return {
+    marginLeft: 12,
+    background: status === "approved" ? "#ffd700" : "#eee",
+    color: "#333",
+    fontSize: 13,
+    borderRadius: 6,
+    padding: "2px 6px",
+    fontWeight: "bold",
+  };
+}
+
+// ========== Demo Script (for judges) ==========
+/*
+Elevator Pitch (30s):
+SmartCrop Advisor is a mobile-first, voice-powered app for small Indian farmers. It provides personalized soil and crop advice, pest alerts, and mandi prices in Odia, Hindi, and English. With one-tap navigation, offline sync, and expert KVK review, every farmer can improve yield, reduce risk, and access the market—all with just their voice or a tap.
+
+2-Minute Demo Script:
+1. Start the app. Select Odia, fill in "Raghunath, Puri, 1.2 acres". Hear onboarding audio.
+2. Show dashboard: Tap "Scan QR", enter "qr-001" (Sandy Loam). See soil nutrients, fertilizer advice, and play audio.
+3. Go offline using toggle. Add a new farm log (crop: Rice, date, stage: Vegetative, treatment: Basal NPK). See it appears, with "queued" indicator.
+4. Tap "Ask Advisor", type or speak "How to control pest in rice?". View AI response (risk/rec).
+   - Tap "Request KVK Review", simulate IVR playback and show "SMS sent".
+5. View Alerts: see "Rain forecast" and "Stem borer risk". Snooze one. Acknowledge other.
+6. Visit Market: see paddy prices for Bhubaneswar and Cuttack, try "Collective Sell".
+7. Unlock Premium (PIN: 1234): Show crop trends and PDF export.
+8. Open KVK Hub: approve pending advisor queries.
+9. Return online, tap "Sync". Offline data is merged, queue clears. All actions visible.
+
+*/
+
+// ========== Export the app ==========
+export default SmartCropAdvisorApp;
